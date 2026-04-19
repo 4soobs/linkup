@@ -1,0 +1,8 @@
+{
+  "name": "LINKUP",
+  "description": "Rīks tūlītējai aktivitāšu biedru atrašanai reālajā dzīvē. Atrodi domubiedrus sportam, izklaidei vai kultūrai dažu minūšu laikā.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": []
+}

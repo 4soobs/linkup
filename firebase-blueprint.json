@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "Activity": {
+      "title": "Activity",
+      "description": "A public activity post for finding partners.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string", "description": "UID of the user who created it." },
+        "title": { "type": "string", "description": "Activity title." },
+        "description": { "type": "string", "description": "Activity description." },
+        "type": { "type": "string", "enum": ["sports", "entertainment", "culture", "other"] },
+        "location": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          },
+          "required": ["lat", "lng"]
+        },
+        "address": { "type": "string" },
+        "time": { "type": "string", "format": "date-time" },
+        "skillLevel": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "title", "type", "location", "time", "status", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User public profile data.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "bio": { "type": "string" }
+      }
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "A chat session associated with an activity.",
+      "type": "object",
+      "properties": {
+        "activityId": { "type": "string" },
+        "type": { "type": "string", "enum": ["temporary", "permanent"] },
+        "participants": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "participants", "createdAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A single message in a chat.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "text", "timestamp"]
+    },
+    "FriendshipProposal": {
+      "title": "FriendshipProposal",
+      "description": "Represents a confirmation from one participant to become permanent friends.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "chatId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "confirmed"] }
+      }
+    }
+  },
+  "firestore": {
+    "activities/{activityId}": {
+      "schema": "Activity",
+      "description": "Public activities."
+    },
+    "users/{userId}/public/profile": {
+      "schema": "UserProfile",
+      "description": "Public profile info."
+    },
+    "chats/{chatId}": {
+      "schema": "Chat",
+      "description": "Chat metadata."
+    },
+    "chats/{chatId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "Messages within a chat."
+    },
+    "chats/{chatId}/friendshipProposals/{userId}": {
+      "schema": "FriendshipProposal",
+      "description": "Friendship confirmations per chat session."
+    }
+  }
+}

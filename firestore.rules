@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidActivity(data) {
+      return data.creatorId == request.auth.uid
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 100
+        && data.description is string && data.description.size() <= 1000
+        && data.type in ['sports', 'entertainment', 'culture', 'other']
+        && data.location.lat is number && data.location.lng is number
+        && (data.address == null || (data.address is string && data.address.size() <= 200))
+        && data.status in ['open', 'closed'];
+    }
+
+    function isValidUserProfile(data) {
+      return (data.displayName == null || (data.displayName is string && data.displayName.size() <= 100))
+        && (data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (data.bio == null || (data.bio is string && data.bio.size() <= 500));
+    }
+
+    function isValidChat(data) {
+      return data.participants is list 
+        && data.participants.size() >= 1 && data.participants.size() <= 10
+        && request.auth.uid in data.participants
+        && data.type in ['temporary', 'permanent'];
+    }
+
+    function isValidMessage(data) {
+      return data.senderId == request.auth.uid
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 1000;
+    }
+
+    function isValidProposal(data) {
+      return data.userId == request.auth.uid
+        && data.status in ['pending', 'confirmed']
+        && data.participants is list
+        && request.auth.uid in data.participants;
+    }
+
+    function isParticipant(chatId) {
+      return isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+    }
+
+    // --- Rules ---
+
+    match /test/connection {
+      allow read: if true;
+    }
+
+    match /activities/{activityId} {
+      allow list, get: if true;
+      allow create: if isSignedIn() && isValidId(activityId) && isValidActivity(incoming()) && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && isOwner(existing().creatorId) 
+                     && isValidActivity(incoming())
+                     && incoming().createdAt == existing().createdAt
+                     && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'type', 'location', 'address', 'time', 'skillLevel', 'status']);
+      allow delete: if isOwner(existing().creatorId);
+    }
+
+    match /users/{userId}/public/profile {
+      allow read: if true;
+      allow write: if isOwner(userId) && isValidUserProfile(incoming());
+    }
+
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && (request.auth.uid in existing().participants);
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.participants);
+      allow create: if isSignedIn() && isValidId(chatId) && isValidChat(incoming()) && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && (request.auth.uid in existing().participants)
+                     && isValidChat(incoming())
+                     && incoming().createdAt == existing().createdAt
+                     && incoming().diff(existing()).affectedKeys().hasOnly(['participants', 'type']);
+      
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+        allow create: if isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants)
+                       && isValidMessage(incoming()) && incoming().timestamp == request.time;
+      }
+
+      match /friendshipProposals/{userId} {
+        // Owners can always read their own proposal (exists or not)
+        // Others (participants) read via chat lookup
+        allow read: if isOwner(userId) || (isSignedIn() && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants));
+        
+        // Only the owner can write their own proposal
+        allow write: if isOwner(userId) && isValidProposal(incoming())
+                       && (request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants);
+      }
+    }
+  }
+}
